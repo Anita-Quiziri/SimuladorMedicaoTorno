@@ -1,0 +1,2487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador 3D — Centralização no Torno Mecânico com Relógio Comparador</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --bg-navy: #0f172a;
+      --bg-slate: #1e293b;
+      --border-metal: #334155;
+      --accent-amber: #f59e0b;
+      --accent-yellow: #eab308;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+
+    /* Industrial Range Input */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e293b;
+      height: 6px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 2px solid #090d16;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #fbbf24;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(51, 65, 85, 0.85);
+    }
+
+    .metal-card {
+      background: linear-gradient(145deg, #131c2e 0%, #0d1320 100%);
+      border: 1px solid #293548;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .btn-industrial {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid #334155;
+      transition: all 0.15s ease;
+    }
+    .btn-industrial:hover:not(:disabled) {
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: linear-gradient(180deg, #273549 0%, #162033 100%);
+    }
+    .btn-industrial:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn-industrial:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-amber {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #090d16;
+      font-weight: 700;
+      border: 1px solid #fbbf24;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+      transition: all 0.15s ease;
+    }
+    .btn-amber:hover {
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
+    }
+    .btn-amber:active {
+      transform: translateY(1px);
+    }
+
+    #canvas3d-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(245, 158, 11, 0.5); }
+      50% { border-color: rgba(245, 158, 11, 1); }
+    }
+    .tutorial-highlight {
+      animation: pulseBorder 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#090d16] text-slate-100">
+
+  <!-- TOP HEADER BAR: CNC / METROLOGY INDUSTRIAL TOOLBAR -->
+  <header class="bg-[#0b101b] border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-30">
+    <!-- Brand & Title -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-slate-950 font-extrabold shadow-lg border border-amber-300/40">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7v5l3 3"/>
+          <path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white uppercase">
+            MetroTurn <span class="text-amber-400">3D</span>
+          </h1>
+          <span class="hidden md:inline-block text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded bg-slate-800 text-amber-400 border border-slate-700">
+            ISO 2768 / Metrologia Dimensional
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-tight">
+          Simulador de Centralização de Peças no Torno Mecânico com Relógio Comparador
+        </p>
+      </div>
+    </div>
+
+    <!-- Mode Selector Pills -->
+    <div class="flex items-center bg-[#090d16] p-1 rounded-xl border border-slate-800 gap-1">
+      <button id="mode-btn-learn" onclick="setTrainingMode('learn')" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        Aprendizado
+      </button>
+      <button id="mode-btn-practice" onclick="setTrainingMode('practice')" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        Prática Livre
+      </button>
+      <button id="mode-btn-challenge" onclick="setTrainingMode('challenge')" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        Desafio
+      </button>
+    </div>
+
+    <!-- Global Action Buttons -->
+    <div class="flex items-center gap-2">
+      <button onclick="openEvaluationModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+        </svg>
+        Avaliar Centralização
+      </button>
+      <button onclick="resetSimulationRun()" title="Reiniciar medições e rotação mantendo parâmetros" class="btn-industrial px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+        <span class="hidden sm:inline">Reiniciar</span>
+      </button>
+      <button onclick="resetToInitialConfig()" title="Restaurar configuração inicial de fábrica" class="btn-industrial px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+        <span class="hidden lg:inline">Config. Inicial</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE GRID -->
+  <main class="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-0 overflow-hidden">
+
+    <!-- LEFT / CENTER AREA: 3D VIEWPORT + DIAL INDICATOR & RUNOUT GRAPH DOCK (8 cols on XL) -->
+    <section class="xl:col-span-8 flex flex-col border-b xl:border-b-0 xl:border-r border-slate-800 bg-[#070a12]">
+
+      <!-- 3D VIEWPORT CONTAINER -->
+      <div class="relative w-full h-[380px] sm:h-[440px] lg:h-[490px] xl:flex-1 min-h-[360px] overflow-hidden" id="canvas3d-container">
+        <!-- Three.js Canvas Injected Here -->
+
+        <!-- TOP-LEFT HUD: SPINDLE TELEMETRY & CARTESIAN AXES LEGEND -->
+        <div class="absolute top-3 left-3 flex flex-col gap-2 pointer-events-none z-10 max-w-[270px]">
+          <div class="glass-panel rounded-xl px-3 py-2 shadow-xl">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-800 pb-1.5 mb-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Eixo-Árvore / Placa</span>
+              <span id="hud-chuck-badge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                4 CASTANHAS INDEP.
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-mono-tech">
+              <div>
+                <span class="text-slate-500 text-[10px] block">ÂNGULO (θ)</span>
+                <span id="hud-angle" class="text-amber-400 font-bold text-sm">0.0°</span>
+              </div>
+              <div>
+                <span class="text-slate-500 text-[10px] block">BATIMENTO (TIR)</span>
+                <span id="hud-tir" class="text-cyan-400 font-bold text-sm">0.000 mm</span>
+              </div>
+              <div>
+                <span class="text-slate-500 text-[10px] block">DESVIO X / Y</span>
+                <span id="hud-ecc-xy" class="text-slate-200 text-[11px]">+0.00 / +0.00</span>
+              </div>
+              <div>
+                <span class="text-slate-500 text-[10px] block">BASE MAGNÉTICA</span>
+                <span id="hud-mag-status" class="text-emerald-400 text-[11px] font-bold">TRAVADA (ON)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cartesian Reference Box -->
+          <div class="glass-panel rounded-xl px-3 py-2 shadow-lg hidden sm:block">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Sistema Cartesiano (ISO)</div>
+            <div class="flex items-center gap-3 text-[11px] font-mono-tech">
+              <span class="flex items-center gap-1 text-rose-400 font-semibold"><i class="w-2 h-2 rounded-full bg-rose-500 inline-block"></i>X Transv.</span>
+              <span class="flex items-center gap-1 text-emerald-400 font-semibold"><i class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></i>Y Vert.</span>
+              <span class="flex items-center gap-1 text-sky-400 font-semibold"><i class="w-2 h-2 rounded-full bg-sky-500 inline-block"></i>Z Long.</span>
+            </div>
+            <div class="mt-1.5 flex items-center gap-2 pointer-events-auto">
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                <input type="checkbox" id="toggle-axes-helper" checked onchange="toggle3DHelpers()" class="accent-amber-500 rounded">
+                Eixos & Centro da Peça
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP-RIGHT HUD: CAMERA PRESETS -->
+        <div class="absolute top-3 right-3 flex flex-col items-end gap-1.5 z-10">
+          <div class="glass-panel rounded-xl p-1.5 flex flex-wrap justify-end gap-1 shadow-xl">
+            <button onclick="setCameraPreset('overview')" class="btn-industrial px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-200">
+              Vista Geral
+            </button>
+            <button onclick="setCameraPreset('chuckFront')" class="btn-industrial px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-200">
+              Frente Placa (X/Y)
+            </button>
+            <button onclick="setCameraPreset('indicator')" class="btn-industrial px-2.5 py-1 rounded-lg text-[11px] font-semibold text-amber-300 border-amber-500/40">
+              Ponta & Relógio
+            </button>
+            <button onclick="setCameraPreset('top')" class="btn-industrial px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-200">
+              Topo (X/Z)
+            </button>
+          </div>
+          <span class="text-[10px] text-slate-400 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800/80 hidden md:inline">
+            Arraste: Girar Câmera • Scroll: Zoom • Botão Dir.: Mover
+          </span>
+        </div>
+
+        <!-- GUIDED TUTORIAL OVERLAY BANNER (VISIBLE IN LEARN MODE) -->
+        <div id="learn-mode-banner" class="hidden absolute bottom-14 left-3 right-3 md:left-auto md:right-3 md:w-[410px] glass-panel tutorial-highlight rounded-xl p-3.5 z-20 shadow-2xl border-2 border-amber-500/70">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              Guia Passo a Passo • Etapa <span id="learn-step-num">1</span>/5
+            </span>
+            <div class="flex gap-1">
+              <button onclick="prevLearnStep()" class="btn-industrial px-2 py-0.5 rounded text-xs">◀</button>
+              <button onclick="nextLearnStep()" class="btn-industrial px-2 py-0.5 rounded text-xs">▶</button>
+            </div>
+          </div>
+          <h3 id="learn-step-title" class="text-sm font-bold text-amber-400 mb-1">1. Compreendendo o Batimento Radial</h3>
+          <p id="learn-step-desc" class="text-xs text-slate-300 leading-relaxed mb-2.5">
+            Quando uma peça cilíndrica está descentrada na placa de 4 castanhas, sua superfície aproxima-se e afasta-se da ponta de contato do relógio comparador durante uma volta de 360°.
+          </p>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <span id="learn-step-status" class="text-[11px] font-mono-tech text-emerald-400">
+              Ação: Gire a placa até 360° para mapear o erro.
+            </span>
+            <button onclick="nextLearnStep()" class="btn-amber px-3 py-1 rounded-lg text-xs">
+              Próximo Passo
+            </button>
+          </div>
+        </div>
+
+        <!-- CHALLENGE MODE STATUS BAR (VISIBLE IN CHALLENGE MODE) -->
+        <div id="challenge-mode-banner" class="hidden absolute bottom-14 left-3 right-3 md:left-auto md:right-3 md:w-[390px] glass-panel rounded-xl p-3 z-20 shadow-2xl border border-emerald-500/50">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              Modo Desafio • Peça Descentrada Oculta
+            </span>
+            <span id="challenge-timer" class="font-mono-tech text-xs text-amber-400 font-bold">00:00</span>
+          </div>
+          <p class="text-xs text-slate-300 mb-2">
+            Centralize a peça usando o relógio comparador até atingir batimento radial total (TIR) <strong class="text-amber-400">≤ <span id="challenge-tol-label">0.020</span> mm</strong>.
+          </p>
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="generateNewChallenge()" class="btn-industrial px-2.5 py-1 rounded-lg text-xs text-slate-200">
+              Novo Desafio
+            </button>
+            <button onclick="openEvaluationModal()" class="btn-amber px-3 py-1 rounded-lg text-xs">
+              Concluir & Avaliar Peça
+            </button>
+          </div>
+        </div>
+
+        <!-- BOTTOM QUICK SPINDLE ROTATION BAR OVER 3D VIEW -->
+        <div class="absolute bottom-2.5 left-3 right-3 glass-panel rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 z-10">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wide mr-1">Girar Placa:</span>
+            <button onclick="stepSpindle(-90)" class="btn-industrial px-2 py-1 rounded text-xs font-mono-tech">-90°</button>
+            <button onclick="stepSpindle(-15)" class="btn-industrial px-2 py-1 rounded text-xs font-mono-tech">-15°</button>
+            <button onclick="stepSpindle(-1)" class="btn-industrial px-2 py-1 rounded text-xs font-mono-tech">-1°</button>
+            <button onclick="stepSpindle(1)" class="btn-industrial px-2 py-1 rounded text-xs font-mono-tech">+1°</button>
+            <button onclick="stepSpindle(15)" class="btn-industrial px-2 py-1 rounded text-xs font-mono-tech">+15°</button>
+            <button onclick="stepSpindle(90)" class="btn-industrial px-2 py-1 rounded text-xs font-mono-tech">+90°</button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] text-slate-400 hidden sm:inline">Posição Castanhas:</span>
+            <button onclick="setSpindleAngle(0)" class="btn-industrial px-2 py-1 rounded text-[11px] font-mono-tech text-rose-300" title="Alinhar Castanha 1 (+X)">0° (C1)</button>
+            <button onclick="setSpindleAngle(90)" class="btn-industrial px-2 py-1 rounded text-[11px] font-mono-tech text-emerald-300" title="Alinhar Castanha 4/2">90° (C4)</button>
+            <button onclick="setSpindleAngle(180)" class="btn-industrial px-2 py-1 rounded text-[11px] font-mono-tech text-rose-300" title="Alinhar Castanha 3 (-X)">180° (C3)</button>
+            <button onclick="setSpindleAngle(270)" class="btn-industrial px-2 py-1 rounded text-[11px] font-mono-tech text-emerald-300" title="Alinhar Castanha 2">270° (C2)</button>
+          </div>
+
+          <button id="btn-auto-spin" onclick="toggleAutoSpin()" class="btn-industrial px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 text-amber-300 border-amber-500/40">
+            <span id="auto-spin-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="auto-spin-label">Giro Manual Contínuo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- BOTTOM METROLOGY DOCK: MAGNIFIED ANALOG DIAL INDICATOR + RUNOUT GRAPH -->
+      <div class="bg-[#0b101b] border-t border-slate-800 p-3 grid grid-cols-1 md:grid-cols-12 gap-3">
+
+        <!-- ANALOG DIAL INDICATOR PANEL (6 cols) -->
+        <div class="md:col-span-6 metal-card rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3">
+          <!-- High-Precision Canvas Dial -->
+          <div class="relative flex-shrink-0">
+            <canvas id="dial-canvas" width="210" height="210" class="rounded-full shadow-2xl border-2 border-slate-700 bg-[#090d16]"></canvas>
+            <div class="text-center mt-1">
+              <span id="dial-res-badge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-amber-400 border border-slate-700">
+                RESOLUÇÃO: 0,01 mm
+              </span>
+            </div>
+          </div>
+
+          <!-- Digital Readouts & Dial Actions -->
+          <div class="flex-1 w-full flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+              <div>
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Relógio Comparador</h2>
+                <p class="text-[10px] text-slate-400">Leitura radial no eixo +X (3 horas)</p>
+              </div>
+              <select id="dial-resolution-select" onchange="changeDialResolution(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-amber-300 focus:outline-none focus:border-amber-500">
+                <option value="0.01" selected>0,01 mm</option>
+                <option value="0.001">0,001 mm (Mícron)</option>
+              </select>
+            </div>
+
+            <!-- Primary Digital LCD -->
+            <div class="bg-[#060911] border border-slate-800 rounded-lg p-2.5 flex items-center justify-between">
+              <div>
+                <span class="text-[10px] uppercase text-slate-500 font-semibold block">Leitura Atual</span>
+                <span id="digital-reading" class="font-mono-tech text-2xl font-extrabold text-amber-400 tracking-tight">+0.000</span>
+                <span class="text-xs font-mono-tech text-slate-400 ml-0.5">mm</span>
+              </div>
+              <div class="text-right font-mono-tech text-[11px] space-y-0.5">
+                <div class="text-rose-400">MÁX: <span id="digital-max" class="font-bold">+0.000</span></div>
+                <div class="text-cyan-400">MÍN: <span id="digital-min" class="font-bold">+0.000</span></div>
+                <div class="text-emerald-400 border-t border-slate-800 pt-0.5">TIR: <span id="digital-tir" class="font-bold">0.000</span></div>
+              </div>
+            </div>
+
+            <!-- Dial Controls -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="zeroDialIndicator()" class="btn-amber py-1.5 px-2.5 rounded-lg text-xs flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/>
+                </svg>
+                Zerar Mostrador
+              </button>
+              <button onclick="resetMinMaxMarkers()" class="btn-industrial py-1.5 px-2.5 rounded-lg text-xs font-semibold text-slate-200">
+                Limpar Máx/Mín
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- REAL-TIME RUNOUT WAVEFORM GRAPH (6 cols) -->
+        <div class="md:col-span-6 metal-card rounded-xl p-3 flex flex-col justify-between">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-1.5">
+            <div>
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-cyan-400">Gráfico de Batimento Radial (360°)</h2>
+              <p class="text-[10px] text-slate-400">Variação da superfície ΔX(θ) ao longo de uma rotação completa</p>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-mono-tech">
+              <span class="text-rose-400">● Máx</span>
+              <span class="text-cyan-400">● Mín</span>
+              <span class="text-amber-400">● Atual</span>
+            </div>
+          </div>
+
+          <div class="relative w-full h-[155px] bg-[#060911] rounded-lg border border-slate-800 overflow-hidden">
+            <canvas id="runout-graph-canvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="mt-1.5 flex items-center justify-between text-[11px] font-mono-tech text-slate-400">
+            <span>Excentricidade Real (e): <strong id="graph-ecc-radial" class="text-slate-200">0.000 mm</strong></span>
+            <span>Amplitude Total (2e): <strong id="graph-amplitude" class="text-amber-400">0.000 mm</strong></span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- RIGHT SIDEBAR: LATHE CONTROLS, JAW ADJUSTMENTS & WORKPIECE SETUP (4 cols on XL) -->
+    <aside class="xl:col-span-4 bg-[#0d1320] flex flex-col h-full overflow-y-auto">
+
+      <!-- Sidebar Navigation Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-800 bg-[#090d16] sticky top-0 z-20">
+        <button onclick="switchSidebarTab('jaws')" id="tab-btn-jaws" class="sidebar-tab py-2.5 text-xs font-bold uppercase tracking-wider border-b-2 border-amber-500 text-amber-400 bg-slate-900/60">
+          Castanhas & Eixo
+        </button>
+        <button onclick="switchSidebarTab('workpiece')" id="tab-btn-workpiece" class="sidebar-tab py-2.5 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+          Peça & Placa
+        </button>
+        <button onclick="switchSidebarTab('setup')" id="tab-btn-setup" class="sidebar-tab py-2.5 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+          Suporte & Tolerância
+        </button>
+      </div>
+
+      <!-- TAB 1: INDEPENDENT JAWS & SPINDLE ROTATION -->
+      <div id="tab-panel-jaws" class="p-3.5 space-y-3.5">
+
+        <!-- Fine Spindle Angle Slider -->
+        <div class="metal-card rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-300">Rotação Manual da Placa (θ)</label>
+            <span id="sidebar-angle-val" class="font-mono-tech text-xs font-bold text-amber-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-700">0.0°</span>
+          </div>
+          <input type="range" id="spindle-angle-slider" min="0" max="360" step="0.5" value="0" oninput="setSpindleAngle(parseFloat(this.value))" class="w-full">
+          <div class="flex justify-between text-[10px] font-mono-tech text-slate-500 mt-1">
+            <span>0° (C1)</span>
+            <span>90° (C2)</span>
+            <span>180° (C3)</span>
+            <span>270° (C4)</span>
+            <span>360°</span>
+          </div>
+        </div>
+
+        <!-- Step Increment Selector for Jaws -->
+        <div class="metal-card rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Ajuste das Castanhas (Chave de Placa)</span>
+            <span class="text-[10px] font-mono-tech text-slate-400">Passo (mm)</span>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5 mb-2.5">
+            <button onclick="setJawStep(0.005)" id="jaw-step-0.005" class="jaw-step-btn btn-industrial py-1 rounded text-xs font-mono-tech">0,005</button>
+            <button onclick="setJawStep(0.01)" id="jaw-step-0.01" class="jaw-step-btn btn-industrial py-1 rounded text-xs font-mono-tech border-amber-500 text-amber-400">0,010</button>
+            <button onclick="setJawStep(0.05)" id="jaw-step-0.05" class="jaw-step-btn btn-industrial py-1 rounded text-xs font-mono-tech">0,050</button>
+            <button onclick="setJawStep(0.10)" id="jaw-step-0.1" class="jaw-step-btn btn-industrial py-1 rounded text-xs font-mono-tech">0,100</button>
+          </div>
+
+          <!-- 3-Jaw Warning Banner (shown only when 3-jaw chuck is active) -->
+          <div id="three-jaw-notice" class="hidden mb-2.5 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200">
+            <strong>Placa de 3 Castanhas Autocentrante Ativa:</strong> As castanhas movem-se simultaneamente pela coroa espiral. O batimento residual deve-se à folga/desgaste das castanhas. Para centralizar com precisão micrométrica, utilize a <strong>Placa de 4 Castanhas Independentes</strong>.
+          </div>
+
+          <!-- 4 Independent Jaws Grid -->
+          <div id="four-jaws-controls" class="space-y-2.5">
+            <!-- Axis X Pair: Castanha 1 (+X) & Castanha 3 (-X) -->
+            <div class="p-2.5 rounded-lg bg-[#090d16] border border-rose-500/30">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold text-rose-400 uppercase flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                  Eixo X da Placa (Castanhas 1 e 3)
+                </span>
+                <span id="jaw-axis-x-readout" class="font-mono-tech text-[11px] text-slate-300">eX: +0.000 mm</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <!-- Castanha 1 (0°) -->
+                <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                  <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold text-white">Castanha 1</span>
+                    <span class="text-[10px] font-mono-tech text-rose-400">0° (+X)</span>
+                  </div>
+                  <div class="text-[10px] font-mono-tech text-slate-400 mb-1.5">
+                    Posição: <span id="jaw1-pos" class="text-slate-200">0.000</span> mm
+                  </div>
+                  <div class="grid grid-cols-2 gap-1">
+                    <button onclick="adjustJaw(1, -1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-cyan-300" title="Desapertar Castanha 1 (afasta do centro)">
+                      Afrouxar
+                    </button>
+                    <button onclick="adjustJaw(1, 1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-amber-300" title="Apertar Castanha 1 (empurra peça para -X)">
+                      Apertar
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Castanha 3 (180°) -->
+                <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                  <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold text-white">Castanha 3</span>
+                    <span class="text-[10px] font-mono-tech text-rose-400">180° (-X)</span>
+                  </div>
+                  <div class="text-[10px] font-mono-tech text-slate-400 mb-1.5">
+                    Posição: <span id="jaw3-pos" class="text-slate-200">0.000</span> mm
+                  </div>
+                  <div class="grid grid-cols-2 gap-1">
+                    <button onclick="adjustJaw(3, -1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-cyan-300" title="Desapertar Castanha 3">
+                      Afrouxar
+                    </button>
+                    <button onclick="adjustJaw(3, 1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-amber-300" title="Apertar Castanha 3 (empurra peça para +X)">
+                      Apertar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Axis Y Pair: Castanha 2 (+Y) & Castanha 4 (-Y) -->
+            <div class="p-2.5 rounded-lg bg-[#090d16] border border-emerald-500/30">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold text-emerald-400 uppercase flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  Eixo Y da Placa (Castanhas 2 e 4)
+                </span>
+                <span id="jaw-axis-y-readout" class="font-mono-tech text-[11px] text-slate-300">eY: +0.000 mm</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <!-- Castanha 2 (90°) -->
+                <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                  <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold text-white">Castanha 2</span>
+                    <span class="text-[10px] font-mono-tech text-emerald-400">90° (+Y)</span>
+                  </div>
+                  <div class="text-[10px] font-mono-tech text-slate-400 mb-1.5">
+                    Posição: <span id="jaw2-pos" class="text-slate-200">0.000</span> mm
+                  </div>
+                  <div class="grid grid-cols-2 gap-1">
+                    <button onclick="adjustJaw(2, -1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-cyan-300" title="Desapertar Castanha 2">
+                      Afrouxar
+                    </button>
+                    <button onclick="adjustJaw(2, 1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-amber-300" title="Apertar Castanha 2 (empurra peça para -Y)">
+                      Apertar
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Castanha 4 (270°) -->
+                <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+                  <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs font-bold text-white">Castanha 4</span>
+                    <span class="text-[10px] font-mono-tech text-emerald-400">270° (-Y)</span>
+                  </div>
+                  <div class="text-[10px] font-mono-tech text-slate-400 mb-1.5">
+                    Posição: <span id="jaw4-pos" class="text-slate-200">0.000</span> mm
+                  </div>
+                  <div class="grid grid-cols-2 gap-1">
+                    <button onclick="adjustJaw(4, -1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-cyan-300" title="Desapertar Castanha 4">
+                      Afrouxar
+                    </button>
+                    <button onclick="adjustJaw(4, 1)" class="btn-industrial py-1.5 rounded text-[11px] font-semibold text-amber-300" title="Apertar Castanha 4 (empurra peça para +Y)">
+                      Apertar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Practical Machinist Tip -->
+            <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] text-slate-300 leading-relaxed">
+              <strong class="text-amber-400">Regra de Oficina:</strong> Quando o relógio indicar <strong>leitura máxima (+)</strong> alinhada a uma castanha, a peça está deslocada em direção ao relógio. Afrouxe a castanha oposta e aperte a castanha próxima ao relógio em <strong>metade do batimento (TIR ÷ 2)</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: WORKPIECE GEOMETRY & CHUCK TYPE -->
+      <div id="tab-panel-workpiece" class="hidden p-3.5 space-y-3.5">
+
+        <!-- Chuck Selection -->
+        <div class="metal-card rounded-xl p-3">
+          <label class="text-xs font-bold uppercase tracking-wider text-amber-400 block mb-2">Tipo de Placa do Torno</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="setChuckType(4)" id="chuck-btn-4" class="py-2 px-2.5 rounded-lg text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300 transition">
+              4 Castanhas Indep.
+            </button>
+            <button onclick="setChuckType(3)" id="chuck-btn-3" class="py-2 px-2.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition">
+              3 Castanhas Univ.
+            </button>
+          </div>
+        </div>
+
+        <!-- Geometric Dimensions -->
+        <div class="metal-card rounded-xl p-3 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">
+            Dimensões da Peça Cilíndrica
+          </h3>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Diâmetro Externo (Ø D)</span>
+              <span id="val-outer-dia" class="font-mono-tech font-bold text-amber-400">60.0 mm</span>
+            </div>
+            <input type="range" id="input-outer-dia" min="32" max="110" step="1" value="60" oninput="updateWorkpieceGeometry()" class="w-full">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Diâmetro de Referência / Ressalto (Ø d)</span>
+              <span id="val-ref-dia" class="font-mono-tech font-bold text-cyan-400">42.0 mm</span>
+            </div>
+            <input type="range" id="input-ref-dia" min="20" max="90" step="1" value="42" oninput="updateWorkpieceGeometry()" class="w-full">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Comprimento Total (L)</span>
+              <span id="val-length" class="font-mono-tech font-bold text-slate-200">95.0 mm</span>
+            </div>
+            <input type="range" id="input-length" min="50" max="160" step="5" value="95" oninput="updateWorkpieceGeometry()" class="w-full">
+          </div>
+        </div>
+
+        <!-- Initial Eccentricity & Radial Offsets -->
+        <div id="eccentricity-custom-box" class="metal-card rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Excentricidade & Deslocamento</h3>
+            <button onclick="randomizeEccentricity()" class="btn-industrial px-2 py-0.5 rounded text-[10px] font-semibold text-cyan-300">
+              Desalinhar Aleatório
+            </button>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-rose-400 font-semibold">Deslocamento Radial Eixo X (eX)</span>
+              <span id="val-offset-x" class="font-mono-tech font-bold text-rose-300">+0.180 mm</span>
+            </div>
+            <input type="range" id="input-offset-x" min="-0.45" max="0.45" step="0.005" value="0.18" oninput="setManualEccentricity()" class="w-full">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-emerald-400 font-semibold">Deslocamento Radial Eixo Y (eY)</span>
+              <span id="val-offset-y" class="font-mono-tech font-bold text-emerald-300">-0.120 mm</span>
+            </div>
+            <input type="range" id="input-offset-y" min="-0.45" max="0.45" step="0.005" value="-0.12" oninput="setManualEccentricity()" class="w-full">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Excentricidade Resultante (e)</span>
+              <span id="val-ecc-mag" class="font-mono-tech font-bold text-amber-400">0.216 mm</span>
+            </div>
+            <input type="range" id="input-ecc-mag" min="0" max="0.60" step="0.005" value="0.216" oninput="setRadialMagnitude(parseFloat(this.value))" class="w-full">
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MAGNETIC BASE SETUP & METROLOGY TOLERANCE -->
+      <div id="tab-panel-setup" class="hidden p-3.5 space-y-3.5">
+
+        <!-- Magnetic Base & Carriage Position -->
+        <div class="metal-card rounded-xl p-3 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">
+            Base Magnética & Carro Transversal
+          </h3>
+
+          <div class="flex items-center justify-between bg-slate-900/90 p-2.5 rounded-lg border border-slate-800">
+            <div>
+              <span class="text-xs font-bold text-white block">Chave da Base Magnética</span>
+              <span class="text-[10px] text-slate-400">Fixa o suporte no carro transversal</span>
+            </div>
+            <button id="btn-toggle-magnet" onclick="toggleMagneticBase()" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow">
+              ON (TRAVADA)
+            </button>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Posição Longitudinal de Medição (Eixo Z)</span>
+              <span id="val-z-pos" class="font-mono-tech font-bold text-sky-400">65% da ponta</span>
+            </div>
+            <input type="range" id="input-z-pos" min="25" max="90" step="1" value="65" oninput="updateIndicatorZPosition(parseFloat(this.value))" class="w-full">
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Pré-carga da Ponta de Contato</span>
+              <span id="val-preload" class="font-mono-tech font-bold text-amber-400">0.50 mm</span>
+            </div>
+            <input type="range" id="input-preload" min="0.10" max="1.00" step="0.05" value="0.50" oninput="updatePreload(parseFloat(this.value))" class="w-full">
+          </div>
+        </div>
+
+        <!-- Metrology Tolerance Config -->
+        <div class="metal-card rounded-xl p-3 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1.5">
+            Critério de Aceitação Metrológica
+          </h3>
+
+          <div>
+            <label class="text-xs text-slate-300 block mb-1.5">Tolerância Máxima de Batimento Radial (TIR)</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button onclick="setTolerance(0.05)" id="tol-btn-0.05" class="tol-btn btn-industrial py-1.5 rounded text-xs font-mono-tech">0,05 mm</button>
+              <button onclick="setTolerance(0.02)" id="tol-btn-0.02" class="tol-btn btn-industrial py-1.5 rounded text-xs font-mono-tech border-amber-500 text-amber-400">0,02 mm</button>
+              <button onclick="setTolerance(0.01)" id="tol-btn-0.01" class="tol-btn btn-industrial py-1.5 rounded text-xs font-mono-tech">0,01 mm</button>
+              <button onclick="setTolerance(0.005)" id="tol-btn-0.005" class="tol-btn btn-industrial py-1.5 rounded text-xs font-mono-tech">0,005</button>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+            <div>• <strong class="text-slate-200">Torneamento de Desbaste:</strong> 0,05 a 0,10 mm</div>
+            <div>• <strong class="text-slate-200">Torneamento de Acabamento:</strong> 0,01 a 0,02 mm</div>
+            <div>• <strong class="text-slate-200">Retífica / Alta Precisão:</strong> ≤ 0,005 mm</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- METROLOGICAL EVALUATION REPORT MODAL -->
+  <div id="evaluation-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden animate-fadeIn">
+      <!-- Modal Header -->
+      <div class="bg-[#090d16] px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-base font-extrabold text-white uppercase tracking-wide">Relatório de Inspeção Metrológica</h2>
+            <p class="text-xs text-slate-400">Análise de Concentricidade e Batimento Radial (ISO 1101)</p>
+          </div>
+        </div>
+        <button onclick="closeEvaluationModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Content -->
+      <div class="p-5 space-y-4">
+        <!-- Pass / Fail Banner -->
+        <div id="eval-verdict-box" class="p-4 rounded-xl border flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider block opacity-80">Resultado da Centralização</span>
+            <h3 id="eval-verdict-title" class="text-xl font-extrabold tracking-tight">APROVADO DENTRO DA TOLERÂNCIA</h3>
+            <p id="eval-verdict-desc" class="text-xs mt-0.5 opacity-90">A peça está pronta para operação de usinagem.</p>
+          </div>
+          <div id="eval-verdict-badge" class="text-2xl font-mono-tech font-extrabold px-3 py-1.5 rounded-lg bg-black/30">
+            OK
+          </div>
+        </div>
+
+        <!-- Metrological Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono-tech">
+          <div class="bg-[#090d16] p-3 rounded-xl border border-slate-800">
+            <span class="text-[10px] text-slate-500 uppercase block">Batimento Inicial</span>
+            <span id="eval-tir-initial" class="text-sm font-bold text-slate-300">0.432 mm</span>
+          </div>
+          <div class="bg-[#090d16] p-3 rounded-xl border border-slate-800">
+            <span class="text-[10px] text-slate-500 uppercase block">Batimento Final (TIR)</span>
+            <span id="eval-tir-final" class="text-sm font-bold text-amber-400">0.012 mm</span>
+          </div>
+          <div class="bg-[#090d16] p-3 rounded-xl border border-slate-800">
+            <span class="text-[10px] text-slate-500 uppercase block">Tolerância Exigida</span>
+            <span id="eval-tolerance" class="text-sm font-bold text-cyan-400">0.020 mm</span>
+          </div>
+          <div class="bg-[#090d16] p-3 rounded-xl border border-slate-800">
+            <span class="text-[10px] text-slate-500 uppercase block">Desvio Máximo (+)</span>
+            <span id="eval-max-dev" class="text-sm font-bold text-rose-400">+0.006 mm</span>
+          </div>
+          <div class="bg-[#090d16] p-3 rounded-xl border border-slate-800">
+            <span class="text-[10px] text-slate-500 uppercase block">Desvio Mínimo (-)</span>
+            <span id="eval-min-dev" class="text-sm font-bold text-cyan-400">-0.006 mm</span>
+          </div>
+          <div class="bg-[#090d16] p-3 rounded-xl border border-slate-800">
+            <span class="text-[10px] text-slate-500 uppercase block">Erro Residual (e)</span>
+            <span id="eval-residual-ecc" class="text-sm font-bold text-emerald-400">0.006 mm</span>
+          </div>
+        </div>
+
+        <!-- Technical Diagnostic -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+          <div class="font-bold text-amber-400 uppercase text-[11px] tracking-wider">Diagnóstico Técnico dos Eixos:</div>
+          <p id="eval-diagnostic-text" class="leading-relaxed">
+            Desvio residual em X: +0.004 mm | Desvio residual em Y: -0.004 mm.
+          </p>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-[#090d16] px-5 py-3 border-t border-slate-800 flex items-center justify-end gap-2">
+        <button onclick="closeEvaluationModal()" class="btn-industrial px-4 py-2 rounded-lg text-xs font-semibold text-slate-200">
+          Continuar Ajustando
+        </button>
+        <button onclick="closeEvaluationModal(); startNextAfterEval();" class="btn-amber px-4 py-2 rounded-lg text-xs">
+          Nova Peça / Próximo Treino
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION MESSAGE BOX -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-3">
+    <div class="bg-slate-900 border border-amber-500/60 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+      <span id="toast-message">Notificação do sistema</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * METROTURN 3D — MOTOR DE SIMULAÇÃO METROLÓGICA E TORNEARIA MECÂNICA
+     * ============================================================================
+     * Física Exata:
+     * - O eixo-árvore (placa) gira de um ângulo θ (0 a 360°).
+     * - No sistema de coordenadas solidário à placa (girante), o centro geométrico
+     *   da peça possui excentricidade (eX, eY) em milímetros em relação ao eixo de
+     *   rotação da árvore.
+     * - No sistema fixo do torno (barramento/relógio comparador):
+     *     Xc(θ) = eX * cos(θ) - eY * sin(θ)
+     *     Yc(θ) = eX * sin(θ) + eY * cos(θ)
+     * - A ponta de contato do relógio comparador atua radialmente no eixo +X (Y = 0).
+     *   A interseção exata da circunferência da peça de raio R = D/2 centrada em
+     *   (Xc, Yc) com o eixo Y = 0 é:
+     *     X_superficie(θ) = Xc(θ) + sqrt(R² - Yc(θ)²)
+     * - O deslocamento real do apalpador do relógio em relação à referência zerada
+     *   X_ref é:
+     *     Δx(θ) = X_superficie(θ) - X_ref
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. ESTADO GLOBAL DO SIMULADOR
+    // ============================================================================
+    const DEFAULT_STATE = {
+      mode: 'practice',         // 'learn' | 'practice' | 'challenge'
+      chuckType: 4,             // 4 = Independente | 3 = Autocentrante
+      spindleAngleDeg: 0,       // Ângulo atual da placa (0..360)
+      autoSpin: false,          // Rotação contínua manual
+      autoSpinSpeed: 38,        // Graus por segundo
+
+      // Geometria da peça (mm)
+      outerDiameter: 60.0,      // Diâmetro externo principal (mm)
+      refDiameter: 42.0,        // Diâmetro do ressalto de referência (mm)
+      workpieceLength: 95.0,    // Comprimento total da peça (mm)
+
+      // Excentricidade da peça no referencial da placa (mm)
+      eccX: 0.180,              // Deslocamento ao longo do eixo Castanha 1 (+X) / Castanha 3 (-X)
+      eccY: -0.120,             // Deslocamento ao longo do eixo Castanha 2 (+Y) / Castanha 4 (-Y)
+      initialEccX: 0.180,
+      initialEccY: -0.120,
+
+      // Posição visual individual das 4 castanhas (mm relativos ao raio da peça)
+      jawOffsets: { 1: 0, 2: 0, 3: 0, 4: 0 },
+      jawStep: 0.010,           // Passo de ajuste por clique (mm)
+
+      // Relógio Comparador & Base Magnética
+      dialResolution: 0.01,     // 0.01 mm ou 0.001 mm
+      zeroRefX: null,           // Posição X_superficie onde o mostrador foi zerado
+      preload: 0.50,            // Pré-carga inicial da ponta (mm)
+      indicatorZRatio: 0.65,    // Posição longitudinal ao longo da peça (25% a 90%)
+      magneticBaseLocked: true, // Trava magnética ON/OFF
+      showHelpers: true,        // Mostrar eixos cartesianos e linha de centro
+
+      // Leituras registradas
+      currentReading: 0,
+      maxReading: -Infinity,
+      minReading: Infinity,
+      sweptAngles: new Set(),   // Ângulos varridos para feedback pedagógico
+
+      // Avaliação & Desafio
+      tolerance: 0.020,         // Tolerância de batimento total TIR (mm)
+      challengeStartTime: null,
+      challengeTimerInterval: null,
+      learnStep: 0
+    };
+
+    const state = {
+      ...DEFAULT_STATE,
+      jawOffsets: { ...DEFAULT_STATE.jawOffsets },
+      sweptAngles: new Set()
+    };
+
+    // Etapas do Modo Aprendizado
+    const LEARN_STEPS = [
+      {
+        title: '1. O Fenômeno do Batimento Radial (TIR)',
+        desc: 'A peça está fixada na placa de 4 castanhas com uma excentricidade inicial. Gire a placa manualmente (use os botões inferiores ou o controle deslizante) para observar o ponteiro do relógio comparador oscilar entre um ponto máximo (+) e um mínimo (-).',
+        action: 'Gire a placa e observe o gráfico de batimento.',
+        check: () => state.sweptAngles.size >= 18
+      },
+      {
+        title: '2. Zerando o Relógio no Ponto de Referência',
+        desc: 'Posicione a placa em 0° (alinhada com a Castanha 1 no eixo +X) e clique em "Zerar Mostrador" no painel do relógio comparador. Isso estabelece nossa referência zero na escala.',
+        action: 'Coloque a placa em 0° e clique em "Zerar Mostrador".',
+        check: () => Math.abs(normalizeAngle(state.spindleAngleDeg)) < 2 && Math.abs(state.currentReading) < 0.002
+      },
+      {
+        title: '3. Mapeando o Eixo X (Castanhas 1 e 3)',
+        desc: 'Com o relógio zerado em 0° (Castanha 1), gire a placa exatamente 180° até alinhar a Castanha 3 com a ponta do relógio. A leitura exibida corresponde ao dobro da excentricidade no eixo X (2·eX).',
+        action: 'Gire a placa até 180° para ler o desvio oposto.',
+        check: () => Math.abs(normalizeAngle(state.spindleAngleDeg) - 180) < 3
+      },
+      {
+        title: '4. Dividindo o Erro ao Meio (Eixo X)',
+        desc: 'Para eliminar o batimento entre 0° e 180°, ajuste as Castanhas 1 e 3 para mover a peça em METADE da diferença lida. Se a leitura em 180° for negativa, afrouxe a Castanha 1 e aperte a Castanha 3 (ou vice-versa se positiva).',
+        action: 'Reduza o desvio |eX| para menos de 0,015 mm.',
+        check: () => Math.abs(state.eccX) <= 0.015
+      },
+      {
+        title: '5. Centralizando o Eixo Y (Castanhas 2 e 4)',
+        desc: 'Agora repita o mesmo procedimento perpendicularmente: meça em 90° (Castanha 2) e 270° (Castanha 4), e divida o erro ao meio ajustando as Castanhas 2 e 4 até o batimento total (TIR) ficar abaixo de 0,020 mm!',
+        action: 'Atinja TIR total ≤ 0,020 mm e clique em "Avaliar Centralização".',
+        check: () => calculateTheoreticalTIR() <= 0.020
+      }
+    ];
+
+    // ============================================================================
+    // 2. CÁLCULOS METROLÓGICOS E GEOMÉTRICOS EXATOS
+    // ============================================================================
+    function normalizeAngle(deg) {
+      let a = deg % 360;
+      if (a < 0) a += 360;
+      return a;
+    }
+
+    // Calcula a posição X da superfície da peça tocada pelo apalpador (+X, Y=0)
+    function computeSurfaceXAtAngle(angleDeg) {
+      const theta = (angleDeg * Math.PI) / 180;
+      const R = state.outerDiameter / 2.0;
+
+      // Rotação do centro da peça (eX, eY) pelo ângulo theta da placa
+      const xc = state.eccX * Math.cos(theta) - state.eccY * Math.sin(theta);
+      const yc = state.eccX * Math.sin(theta) + state.eccY * Math.cos(theta);
+
+      // Interseção exata do círculo (x - xc)^2 + (y - yc)^2 = R^2 com y = 0 (lado +X)
+      const underRoot = Math.max(0.0001, R * R - yc * yc);
+      const xSurface = xc + Math.sqrt(underRoot);
+      return xSurface;
+    }
+
+    // Batimento radial total teórico (TIR = Max - Min em uma volta de 360°)
+    function calculateTheoreticalTIR() {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let deg = 0; deg < 360; deg += 2) {
+        const sx = computeSurfaceXAtAngle(deg);
+        if (sx < minX) minX = sx;
+        if (sx > maxX) maxX = sx;
+      }
+      return maxX - minX;
+    }
+
+    // Atualiza leitura instantânea do relógio comparador
+    function updateMetrologyReadings(recordSweep = true) {
+      const xSurf = computeSurfaceXAtAngle(state.spindleAngleDeg);
+      if (state.zeroRefX === null) {
+        state.zeroRefX = xSurf;
+      }
+
+      // Se base magnética destravada, leitura perde referência estável
+      const rawDisp = state.magneticBaseLocked ? (xSurf - state.zeroRefX) : 0;
+      state.currentReading = rawDisp;
+
+      if (recordSweep && state.magneticBaseLocked) {
+        if (rawDisp > state.maxReading) state.maxReading = rawDisp;
+        if (rawDisp < state.minReading) state.minReading = rawDisp;
+        const bucket = Math.round(normalizeAngle(state.spindleAngleDeg) / 10);
+        state.sweptAngles.add(bucket);
+      }
+
+      updateHUDReadouts();
+      drawAnalogDial();
+      drawRunoutGraph();
+      checkLearnStepProgress();
+    }
+
+    // ============================================================================
+    // 3. CENA 3D REALISTA DO TORNO MECÂNICO (THREE.JS)
+    // ============================================================================
+    let scene, camera, renderer, controls;
+    let spindleGroup, chuck3Group, chuck4Group;
+    let jaws4Meshes = {}; // {1, 2, 3, 4}
+    let jaws3Meshes = [];
+    let workpieceGroup, outerCylMesh, refCylMesh, centerMarkerGroup;
+    let carriageGroup, magBaseGroup, magSwitchMesh, dial3DGroup, plungerTipMesh, dial3DNeedle;
+    let worldAxesHelper, spindleAxisLine;
+
+    // Escala 3D: 1 unidade Three.js = 10 mm (ex: Ø60 mm = 6.0 unidades)
+    // Nota: Para visualização nítida dos micro-deslocamentos (0.01 - 0.50 mm) em 3D,
+    // aplicamos um fator de amplificação visual controlado apenas na translação
+    // visual sem alterar o cálculo metrológico real.
+    const MM_TO_3D = 0.1;
+    const VISUAL_ECC_GAIN = 2.8;
+
+    function createBrushedMetalTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, 0, 256, 256);
+
+      for (let y = 0; y < 256; y++) {
+        const shade = 135 + Math.floor(Math.random() * 45);
+        ctx.fillStyle = `rgb(${shade},${shade + 4},${shade + 10})`;
+        ctx.fillRect(0, y, 256, 1);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    function init3DScene() {
+      const container = document.getElementById('canvas3d-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070a12);
+      scene.fog = new THREE.FogExp2(0x070a12, 0.014);
+
+      camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 200);
+      camera.position.set(16, 12, 18);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.target.set(0, 3.2, 4.5);
+      controls.minDistance = 5;
+      controls.maxDistance = 55;
+
+      // Iluminação Industrial de Oficina Mecânica
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.65);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(14, 22, 16);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 2;
+      keyLight.shadow.camera.far = 60;
+      const d = 18;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      rimLight.position.set(-15, 10, -10);
+      scene.add(rimLight);
+
+      const warmAccentLight = new THREE.PointLight(0xf59e0b, 0.35, 30);
+      warmAccentLight.position.set(6, 8, 8);
+      scene.add(warmAccentLight);
+
+      // Piso / Grade de Referência
+      const grid = new THREE.GridHelper(60, 60, 0x1e293b, 0x0f172a);
+      grid.position.y = -3.5;
+      scene.add(grid);
+
+      // Materiais Metálicos PBR
+      const brushedTex = createBrushedMetalTexture();
+
+      const castIronMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.65,
+        roughness: 0.52
+      });
+
+      const darkSteelMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.82,
+        roughness: 0.32,
+        bumpMap: brushedTex,
+        bumpScale: 0.015
+      });
+
+      const polishedSteelMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        metalness: 0.90,
+        roughness: 0.20,
+        bumpMap: brushedTex,
+        bumpScale: 0.02
+      });
+
+      const hardenedJawMat = new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        metalness: 0.88,
+        roughness: 0.26
+      });
+
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        metalness: 0.85,
+        roughness: 0.25
+      });
+
+      // Centro do Eixo-Árvore em Y = 3.2, X = 0
+      const SPINDLE_Y = 3.2;
+
+      // ------------------------------------------------------------------------
+      // A. BARRAMENTO PRISMÁTICO DO TORNO (LATHE BED)
+      // ------------------------------------------------------------------------
+      const bedGroup = new THREE.Group();
+      // Base inferior do barramento
+      const bedBase = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.2, 28), castIronMat);
+      bedBase.position.set(0, -1.6, 8.5);
+      bedBase.receiveShadow = true;
+      bedGroup.add(bedBase);
+
+      // Guias prismáticas retificadas
+      const wayFront = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 28), polishedSteelMat);
+      wayFront.position.set(2.3, -0.25, 8.5);
+      wayFront.receiveShadow = true;
+      bedGroup.add(wayFront);
+
+      const wayRear = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 28), polishedSteelMat);
+      wayRear.position.set(-2.3, -0.25, 8.5);
+      wayRear.receiveShadow = true;
+      bedGroup.add(wayRear);
+
+      // Fuso de avanço e vara
+      const leadScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 27, 16), polishedSteelMat);
+      leadScrew.rotation.x = Math.PI / 2;
+      leadScrew.position.set(3.6, -1.1, 8.5);
+      bedGroup.add(leadScrew);
+
+      scene.add(bedGroup);
+
+      // ------------------------------------------------------------------------
+      // B. CABEÇOTE FIXO (HEADSTOCK)
+      // ------------------------------------------------------------------------
+      const headstockGroup = new THREE.Group();
+      const headBody = new THREE.Mesh(new THREE.BoxGeometry(7.6, 7.6, 7.5), castIronMat);
+      headBody.position.set(0, 3.3, -4.5);
+      headBody.castShadow = true;
+      headBody.receiveShadow = true;
+      headstockGroup.add(headBody);
+
+      // Detalhe superior e painel de alavancas do cabeçote
+      const headTop = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.8, 7.2), darkSteelMat);
+      headTop.position.set(0, 7.4, -4.5);
+      headstockGroup.add(headTop);
+
+      // Plaqueta amarela industrial no cabeçote
+      const badgePlate = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.4, 2.8), brassMat);
+      badgePlate.position.set(3.85, 4.6, -4.2);
+      headstockGroup.add(badgePlate);
+
+      // Nariz do eixo-árvore (Spindle Nose) + Anel Graduado Fixo
+      const spindleCollar = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 1.2, 36), darkSteelMat);
+      spindleCollar.rotation.x = Math.PI / 2;
+      spindleCollar.position.set(0, SPINDLE_Y, -0.3);
+      headstockGroup.add(spindleCollar);
+
+      // Ponteiro fixo de referência angular no topo do cabeçote (0° / topo)
+      const angleMarker = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), brassMat);
+      angleMarker.rotation.x = Math.PI;
+      angleMarker.position.set(0, SPINDLE_Y + 4.9, 1.2);
+      headstockGroup.add(angleMarker);
+
+      scene.add(headstockGroup);
+
+      // ------------------------------------------------------------------------
+      // C. CONJUNTO GIRANTE: PLACA (4 CASTANHAS E 3 CASTANHAS) + PEÇA
+      // ------------------------------------------------------------------------
+      spindleGroup = new THREE.Group();
+      spindleGroup.position.set(0, SPINDLE_Y, 0);
+      scene.add(spindleGroup);
+
+      // --- PLACA DE 4 CASTANHAS INDEPENDENTES ---
+      chuck4Group = new THREE.Group();
+      const chuck4Body = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 2.2, 48), darkSteelMat);
+      chuck4Body.rotation.x = Math.PI / 2;
+      chuck4Body.position.z = 1.1;
+      chuck4Body.castShadow = true;
+      chuck4Body.receiveShadow = true;
+      chuck4Group.add(chuck4Body);
+
+      // Anel frontal polido com ranhuras das 4 castanhas
+      const chuck4Face = new THREE.Mesh(new THREE.CylinderGeometry(4.48, 4.48, 0.12, 48), polishedSteelMat);
+      chuck4Face.rotation.x = Math.PI / 2;
+      chuck4Face.position.z = 2.22;
+      chuck4Group.add(chuck4Face);
+
+      // Ranhuras (T-slots) e parafusos radiais das 4 castanhas
+      // Ângulos: Castanha 1 = 0° (+X), Castanha 2 = 90° (+Y), Castanha 3 = 180° (-X), Castanha 4 = 270° (-Y)
+      const jawConfigs = [
+        { id: 1, angle: 0, color: 0xf43f5e },
+        { id: 2, angle: Math.PI / 2, color: 0x10b981 },
+        { id: 3, angle: Math.PI, color: 0xf43f5e },
+        { id: 4, angle: (3 * Math.PI) / 2, color: 0x10b981 }
+      ];
+
+      jawConfigs.forEach(cfg => {
+        const holder = new THREE.Group();
+        holder.rotation.z = cfg.angle;
+
+        // Ranhura guia
+        const slot = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.55, 0.16), castIronMat);
+        slot.position.set(2.4, 0, 2.23);
+        holder.add(slot);
+
+        // Cabeça do parafuso de aperto na borda externa da placa
+        const screwHead = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.35, 6), brassMat);
+        screwHead.rotation.z = Math.PI / 2;
+        screwHead.position.set(4.55, 0, 1.1);
+        holder.add(screwHead);
+
+        // Castanha escalonada reversível (Stepped Jaw)
+        const jawAssembly = new THREE.Group();
+        const jawBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.72, 1.1), hardenedJawMat);
+        jawBase.position.set(0.8, 0, 2.75);
+        jawBase.castShadow = true;
+        jawAssembly.add(jawBase);
+
+        const jawStep = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.75), polishedSteelMat);
+        jawStep.position.set(0.48, 0, 3.55);
+        jawStep.castShadow = true;
+        jawAssembly.add(jawStep);
+
+        // Marcador colorido identificando a castanha
+        const tag = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.45, 0.25),
+          new THREE.MeshBasicMaterial({ color: cfg.color })
+        );
+        tag.position.set(1.62, 0, 2.75);
+        jawAssembly.add(tag);
+
+        holder.add(jawAssembly);
+        chuck4Group.add(holder);
+        jaws4Meshes[cfg.id] = jawAssembly;
+      });
+
+      spindleGroup.add(chuck4Group);
+
+      // --- PLACA DE 3 CASTANHAS AUTOCENTRANTE ---
+      chuck3Group = new THREE.Group();
+      chuck3Group.visible = false;
+      const chuck3Body = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 2.1, 48), polishedSteelMat);
+      chuck3Body.rotation.x = Math.PI / 2;
+      chuck3Body.position.z = 1.05;
+      chuck3Body.castShadow = true;
+      chuck3Group.add(chuck3Body);
+
+      for (let i = 0; i < 3; i++) {
+        const ang = (i * 2 * Math.PI) / 3;
+        const h3 = new THREE.Group();
+        h3.rotation.z = ang;
+
+        const j3 = new THREE.Group();
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.68, 1.05), hardenedJawMat);
+        b3.position.set(0.75, 0, 2.6);
+        j3.add(b3);
+
+        const s3 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.68, 0.7), polishedSteelMat);
+        s3.position.set(0.42, 0, 3.35);
+        j3.add(s3);
+
+        h3.add(j3);
+        chuck3Group.add(h3);
+        jaws3Meshes.push(j3);
+      }
+      spindleGroup.add(chuck3Group);
+
+      // --- PEÇA CILÍNDRICA USINADA ---
+      workpieceGroup = new THREE.Group();
+      workpieceGroup.position.z = 2.2; // Face frontal da placa
+
+      outerCylMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.0, 3.0, 6.0, 64),
+        polishedSteelMat
+      );
+      outerCylMesh.rotation.x = Math.PI / 2;
+      outerCylMesh.castShadow = true;
+      outerCylMesh.receiveShadow = true;
+      workpieceGroup.add(outerCylMesh);
+
+      refCylMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.1, 2.1, 3.5, 64),
+        darkSteelMat
+      );
+      refCylMesh.rotation.x = Math.PI / 2;
+      refCylMesh.castShadow = true;
+      workpieceGroup.add(refCylMesh);
+
+      // Linha de centro da peça (amarela) para comparar com o eixo-árvore
+      centerMarkerGroup = new THREE.Group();
+      const wpCenterCrossH = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.06, 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+      );
+      const wpCenterCrossV = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 1.4, 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+      );
+      centerMarkerGroup.add(wpCenterCrossH, wpCenterCrossV);
+      workpieceGroup.add(centerMarkerGroup);
+
+      spindleGroup.add(workpieceGroup);
+
+      // ------------------------------------------------------------------------
+      // D. EIXOS CARTESIANOS DE REFERÊNCIA (FIXOS NO TORNO)
+      // ------------------------------------------------------------------------
+      worldAxesHelper = new THREE.Group();
+      worldAxesHelper.position.set(0, SPINDLE_Y, 0);
+
+      // Linha de centro teórica do eixo-árvore (Z azul)
+      const spindleLineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, 16)
+      ]);
+      spindleAxisLine = new THREE.Line(
+        spindleLineGeo,
+        new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+      );
+      worldAxesHelper.add(spindleAxisLine);
+
+      // Eixo X (+X vermelho) e Eixo Y (+Y verde) na frente da peça
+      const xAxisLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5.5, 0, 12.2), new THREE.Vector3(5.5, 0, 12.2)]),
+        new THREE.LineBasicMaterial({ color: 0xf43f5e })
+      );
+      const yAxisLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -5.5, 12.2), new THREE.Vector3(0, 5.5, 12.2)]),
+        new THREE.LineBasicMaterial({ color: 0x10b981 })
+      );
+      worldAxesHelper.add(xAxisLine, yAxisLine);
+      scene.add(worldAxesHelper);
+
+      // ------------------------------------------------------------------------
+      // E. CARRO TRANSVERSAL + BASE MAGNÉTICA + RELÓGIO COMPARADOR 3D
+      // ------------------------------------------------------------------------
+      carriageGroup = new THREE.Group();
+      carriageGroup.position.set(0, 0, 7.5);
+      scene.add(carriageGroup);
+
+      // Mesa do carro principal e carro transversal
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.7, 4.4), castIronMat);
+      saddle.position.set(0.5, 0.15, 0);
+      saddle.castShadow = true;
+      saddle.receiveShadow = true;
+      carriageGroup.add(saddle);
+
+      const crossSlide = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.65, 2.8), darkSteelMat);
+      crossSlide.position.set(2.8, 0.75, 0);
+      crossSlide.castShadow = true;
+      carriageGroup.add(crossSlide);
+
+      // Base Magnética Industrial
+      magBaseGroup = new THREE.Group();
+      magBaseGroup.position.set(4.8, 1.08, 0);
+      carriageGroup.add(magBaseGroup);
+
+      const magBlock = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.8), castIronMat);
+      magBlock.position.y = 0.65;
+      magBlock.castShadow = true;
+      magBaseGroup.add(magBlock);
+
+      // Chave rotativa ON/OFF da base magnética
+      magSwitchMesh = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.65, 0.65), brassMat);
+      magSwitchMesh.position.set(0.78, 0.65, 0);
+      magBaseGroup.add(magSwitchMesh);
+
+      // Coluna vertical + Braço articulado cromado
+      const vertPost = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.8, 20), polishedSteelMat);
+      vertPost.position.set(0, 2.8, 0);
+      magBaseGroup.add(vertPost);
+
+      const clampJoint = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), darkSteelMat);
+      clampJoint.position.set(0, 2.12, 0);
+      magBaseGroup.add(clampJoint);
+
+      const horizArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.2, 20), polishedSteelMat);
+      horizArm.rotation.z = Math.PI / 2;
+      horizArm.position.set(-1.3, 2.12, 0);
+      magBaseGroup.add(horizArm);
+
+      // Relógio Comparador 3D posicionado radialmente no eixo +X (Y = SPINDLE_Y = 3.2)
+      dial3DGroup = new THREE.Group();
+      // Altura relativa ao magBaseGroup (1.08 + 2.12 = 3.20 = SPINDLE_Y!)
+      dial3DGroup.position.set(-1.4, 2.12, 0);
+      magBaseGroup.add(dial3DGroup);
+
+      // Corpo cilíndrico do relógio comparador
+      const dialCase = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.45, 36), polishedSteelMat);
+      dialCase.castShadow = true;
+      dial3DGroup.add(dialCase);
+
+      // Mostrador branco voltado para cima (+Y) para fácil visualização
+      const dialFace3D = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.02, 1.02, 0.04, 36),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+      );
+      dialFace3D.position.y = 0.23;
+      dial3DGroup.add(dialFace3D);
+
+      // Ponteiro 3D sincronizado
+      dial3DNeedle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.04, 0.05),
+        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+      );
+      dial3DNeedle.position.set(0.35, 0.26, 0);
+      dial3DGroup.add(dial3DNeedle);
+
+      // Canhão guia do apalpador (apontando para -X em direção à peça)
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.1, 16), darkSteelMat);
+      stem.rotation.z = Math.PI / 2;
+      stem.position.set(-1.45, 0, 0);
+      dial3DGroup.add(stem);
+
+      // Ponta de contato móvel (Plunger Tip com esfera de rubi/metal duro)
+      plungerTipMesh = new THREE.Group();
+      const plungerRod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 12), polishedSteelMat);
+      plungerRod.rotation.z = Math.PI / 2;
+      plungerRod.position.set(-0.5, 0, 0);
+      plungerTipMesh.add(plungerRod);
+
+      const rubyBall = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.3, roughness: 0.2 })
+      );
+      rubyBall.position.set(-1.1, 0, 0);
+      plungerTipMesh.add(rubyBall);
+
+      plungerTipMesh.position.set(-1.5, 0, 0);
+      dial3DGroup.add(plungerTipMesh);
+
+      // Sincronizar geometria 3D inicial
+      sync3DWorkpieceAndJaws();
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas3d-container');
+      if (!container || !renderer || !camera) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      drawRunoutGraph();
+    }
+
+    // Atualiza posições 3D da peça, das 4 castanhas, do carro e da ponta do relógio
+    function sync3DWorkpieceAndJaws() {
+      if (!workpieceGroup) return;
+
+      const outerR3D = (state.outerDiameter / 2) * MM_TO_3D;
+      const refR3D = (state.refDiameter / 2) * MM_TO_3D;
+      const totalLen3D = state.workpieceLength * MM_TO_3D;
+      const mainLen3D = totalLen3D * 0.68;
+      const refLen3D = totalLen3D * 0.32;
+
+      // Atualiza escala dos cilindros da peça
+      outerCylMesh.scale.set(outerR3D / 3.0, mainLen3D / 6.0, outerR3D / 3.0);
+      outerCylMesh.position.z = mainLen3D / 2;
+
+      refCylMesh.scale.set(refR3D / 2.1, refLen3D / 3.5, refR3D / 2.1);
+      refCylMesh.position.z = mainLen3D + refLen3D / 2;
+
+      centerMarkerGroup.position.z = totalLen3D + 0.05;
+
+      // Deslocamento excêntrico visual da peça dentro da placa
+      const visEx = state.eccX * MM_TO_3D * VISUAL_ECC_GAIN;
+      const visEy = state.eccY * MM_TO_3D * VISUAL_ECC_GAIN;
+      workpieceGroup.position.x = visEx;
+      workpieceGroup.position.y = visEy;
+
+      // Posiciona as 4 castanhas encostadas na superfície da peça deslocada
+      if (jaws4Meshes[1]) {
+        jaws4Meshes[1].position.x = outerR3D + visEx;
+        jaws4Meshes[3].position.x = outerR3D - visEx;
+        jaws4Meshes[2].position.x = outerR3D + visEy;
+        jaws4Meshes[4].position.x = outerR3D - visEy;
+      }
+
+      // Posiciona as 3 castanhas se ativas
+      jaws3Meshes.forEach(j => {
+        j.position.x = outerR3D;
+      });
+
+      // Posiciona o carro transversal ao longo de Z (sobre o corpo cilíndrico principal)
+      const zContactWorld = 2.2 + mainLen3D * (state.indicatorZRatio);
+      carriageGroup.position.z = zContactWorld;
+
+      // Ajusta posição da base magnética para que a ponta toque exatamente na superfície +X
+      const surfXmm = computeSurfaceXAtAngle(state.spindleAngleDeg);
+      const surfX3D = (surfXmm - state.outerDiameter / 2) * MM_TO_3D * VISUAL_ECC_GAIN + outerR3D;
+
+      // Base magnética fica afastada a uma distância fixa de referência do raio nominal
+      const nominalContactX = outerR3D;
+      magBaseGroup.position.x = nominalContactX + 4.0;
+
+      // Ponta de contato acompanha o movimento radial real da peça
+      const tipLocalX = (surfX3D - magBaseGroup.position.x) - (-1.4) + 1.1;
+      plungerTipMesh.position.x = tipLocalX;
+
+      // Sincroniza ponteiro 3D do relógio
+      if (dial3DNeedle) {
+        const revScale = state.dialResolution === 0.01 ? 1.0 : 0.2;
+        const needleRad = -(state.currentReading / revScale) * Math.PI * 2;
+        dial3DNeedle.rotation.y = needleRad;
+      }
+    }
+
+    // ============================================================================
+    // 4. MOSTRADOR ANALÓGICO 2D DE ALTA PRECISÃO (CANVAS)
+    // ============================================================================
+    function drawAnalogDial() {
+      const canvas = document.getElementById('dial-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = w * 0.44;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Aro externo metálico recartilhado (Bezel)
+      const bezelGrad = ctx.createRadialGradient(cx, cy, radius * 0.85, cx, cy, radius * 1.08);
+      bezelGrad.addColorStop(0, '#475569');
+      bezelGrad.addColorStop(0.5, '#1e293b');
+      bezelGrad.addColorStop(1, '#090d16');
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 1.06, 0, Math.PI * 2);
+      ctx.fillStyle = bezelGrad;
+      ctx.fill();
+
+      // Fundo do mostrador (Escuro industrial de alto contraste)
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.94, 0, Math.PI * 2);
+      ctx.fillStyle = '#0b101b';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#334155';
+      ctx.stroke();
+
+      // Configuração de escala conforme resolução (0.01 mm ou 0.001 mm)
+      const isMicron = state.dialResolution === 0.001;
+      const fullRevMM = isMicron ? 0.20 : 1.00; // 1 volta = 0.20 mm (200 div) ou 1.00 mm (100 div)
+      const totalTicks = 100;
+
+      // Desenhar graduações e números
+      for (let i = 0; i < totalTicks; i++) {
+        const ang = (i / totalTicks) * Math.PI * 2 - Math.PI / 2;
+        const isMajor = i % 10 === 0;
+        const isMid = i % 5 === 0 && !isMajor;
+
+        const rOuter = radius * 0.90;
+        const rInner = isMajor ? radius * 0.74 : (isMid ? radius * 0.80 : radius * 0.84);
+
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+        ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+        ctx.strokeStyle = isMajor ? '#f8fafc' : (isMid ? '#94a3b8' : '#475569');
+        ctx.lineWidth = isMajor ? 2 : 1;
+        ctx.stroke();
+
+        // Números principais (0, 10, 20... ou 0, 20, 40... na escala 0.001)
+        if (isMajor) {
+          const labelVal = isMicron ? (i * 2) : i;
+          const rText = radius * 0.61;
+          ctx.font = '700 10px "JetBrains Mono", monospace';
+          ctx.fillStyle = i === 0 ? '#f59e0b' : '#cbd5e1';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelVal.toString(), cx + Math.cos(ang) * rText, cy + Math.sin(ang) * rText);
+        }
+      }
+
+      // Texto técnico central
+      ctx.font = '600 8px "Inter", sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'center';
+      ctx.fillText(isMicron ? '0.001 mm' : '0.01 mm', cx, cy - radius * 0.30);
+      ctx.fillText('METROTURN', cx, cy + radius * 0.36);
+
+      // Sub-mostrador conta-voltas (Revolution Counter)
+      const subCx = cx - radius * 0.28;
+      const subCy = cy - radius * 0.05;
+      const subR = radius * 0.20;
+      ctx.beginPath();
+      ctx.arc(subCx, subCy, subR, 0, Math.PI * 2);
+      ctx.fillStyle = '#060911';
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const revCount = state.currentReading / fullRevMM;
+      const subAng = (revCount / 10) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(subCx, subCy);
+      ctx.lineTo(subCx + Math.cos(subAng) * (subR * 0.8), subCy + Math.sin(subAng) * (subR * 0.8));
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Marcadores de memória Máx (vermelho) e Mín (ciano)
+      if (isFinite(state.maxReading) && isFinite(state.minReading)) {
+        const maxAng = (state.maxReading / fullRevMM) * Math.PI * 2 - Math.PI / 2;
+        const minAng = (state.minReading / fullRevMM) * Math.PI * 2 - Math.PI / 2;
+
+        drawBezelMarker(ctx, cx, cy, radius * 0.92, maxAng, '#f43f5e');
+        drawBezelMarker(ctx, cx, cy, radius * 0.92, minAng, '#06b6d4');
+      }
+
+      // Ponteiro Principal do Relógio Comparador
+      const needleAngle = (state.currentReading / fullRevMM) * Math.PI * 2 - Math.PI / 2;
+
+      // Sombra do ponteiro
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(needleAngle) * (radius * 0.18), cy - Math.sin(needleAngle) * (radius * 0.18) + 2);
+      ctx.lineTo(cx + Math.cos(needleAngle) * (radius * 0.86), cy + Math.sin(needleAngle) * (radius * 0.86) + 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Haste do ponteiro
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(needleAngle) * (radius * 0.20), cy - Math.sin(needleAngle) * (radius * 0.20));
+      ctx.lineTo(cx + Math.cos(needleAngle) * (radius * 0.87), cy + Math.sin(needleAngle) * (radius * 0.87));
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Pino central
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#090d16';
+      ctx.fill();
+    }
+
+    function drawBezelMarker(ctx, cx, cy, r, angle, color) {
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    // ============================================================================
+    // 5. GRÁFICO DE BATIMENTO RADIAL EM TEMPO REAL (0° A 360°)
+    // ============================================================================
+    function drawRunoutGraph() {
+      const canvas = document.getElementById('runout-graph-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = Math.max(260, Math.floor(rect.width));
+      canvas.height = Math.max(130, Math.floor(rect.height));
+
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const padL = 42;
+      const padR = 14;
+      const padT = 14;
+      const padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Calcular curva completa 0..360°
+      const samples = [];
+      let minVal = Infinity;
+      let maxVal = -Infinity;
+      let minDeg = 0;
+      let maxDeg = 0;
+
+      for (let deg = 0; deg <= 360; deg += 3) {
+        const surfX = computeSurfaceXAtAngle(deg);
+        const val = state.magneticBaseLocked ? (surfX - (state.zeroRefX ?? surfX)) : 0;
+        samples.push({ deg, val });
+        if (val < minVal) { minVal = val; minDeg = deg; }
+        if (val > maxVal) { maxVal = val; maxDeg = deg; }
+      }
+
+      const absLimit = Math.max(0.03, Math.max(Math.abs(minVal), Math.abs(maxVal)) * 1.25);
+
+      // Grade horizontal e linha zero
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      [-absLimit, 0, absLimit].forEach(v => {
+        const y = padT + plotH * (0.5 - (v / (2 * absLimit)));
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.strokeStyle = v === 0 ? '#475569' : '#162033';
+        ctx.stroke();
+        ctx.fillText((v >= 0 ? '+' : '') + v.toFixed(2), padL - 5, y);
+      });
+
+      // Grade vertical (0°, 90°, 180°, 270°, 360°)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      [0, 90, 180, 270, 360].forEach(deg => {
+        const x = padL + (deg / 360) * plotW;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.strokeStyle = '#162033';
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(`${deg}°`, x, padT + plotH + 5);
+      });
+
+      // Curva senoidal do batimento radial
+      ctx.beginPath();
+      samples.forEach((pt, idx) => {
+        const x = padL + (pt.deg / 360) * plotW;
+        const y = padT + plotH * (0.5 - (pt.val / (2 * absLimit)));
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Pontos Máximo e Mínimo
+      const maxX = padL + (maxDeg / 360) * plotW;
+      const maxY = padT + plotH * (0.5 - (maxVal / (2 * absLimit)));
+      ctx.beginPath();
+      ctx.arc(maxX, maxY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fill();
+
+      const minX = padL + (minDeg / 360) * plotW;
+      const minY = padT + plotH * (0.5 - (minVal / (2 * absLimit)));
+      ctx.beginPath();
+      ctx.arc(minX, minY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fill();
+
+      // Cursor vertical da posição angular atual da placa
+      const curDeg = normalizeAngle(state.spindleAngleDeg);
+      const curX = padL + (curDeg / 360) * plotW;
+      const curY = padT + plotH * (0.5 - (state.currentReading / (2 * absLimit)));
+
+      ctx.beginPath();
+      ctx.moveTo(curX, padT);
+      ctx.lineTo(curX, padT + plotH);
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(curX, curY, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // ============================================================================
+    // 6. ATUALIZAÇÃO DE INTERFACE (HUD & PAINÉIS)
+    // ============================================================================
+    function fmtMM(val, decimals = 3) {
+      if (!isFinite(val)) return '0.000';
+      const sign = val >= 0 ? '+' : '';
+      return sign + val.toFixed(decimals);
+    }
+
+    function updateHUDReadouts() {
+      const ang = normalizeAngle(state.spindleAngleDeg);
+      const tir = calculateTheoreticalTIR();
+      const eccMag = Math.hypot(state.eccX, state.eccY);
+
+      document.getElementById('hud-angle').textContent = `${ang.toFixed(1)}°`;
+      document.getElementById('sidebar-angle-val').textContent = `${ang.toFixed(1)}°`;
+      document.getElementById('spindle-angle-slider').value = ang;
+
+      document.getElementById('hud-tir').textContent = `${tir.toFixed(3)} mm`;
+      document.getElementById('hud-ecc-xy').textContent = `${fmtMM(state.eccX, 2)} / ${fmtMM(state.eccY, 2)}`;
+
+      // Display digital do relógio
+      document.getElementById('digital-reading').textContent = fmtMM(state.currentReading, 3);
+      document.getElementById('digital-max').textContent = isFinite(state.maxReading) ? fmtMM(state.maxReading, 3) : '+0.000';
+      document.getElementById('digital-min').textContent = isFinite(state.minReading) ? fmtMM(state.minReading, 3) : '+0.000';
+
+      const sweptTIR = (isFinite(state.maxReading) && isFinite(state.minReading))
+        ? Math.max(0, state.maxReading - state.minReading)
+        : 0;
+      document.getElementById('digital-tir').textContent = sweptTIR.toFixed(3);
+
+      // Gráfico footer
+      document.getElementById('graph-ecc-radial').textContent = `${eccMag.toFixed(3)} mm`;
+      document.getElementById('graph-amplitude').textContent = `${tir.toFixed(3)} mm`;
+
+      // Painel de Castanhas
+      document.getElementById('jaw-axis-x-readout').textContent = `eX: ${fmtMM(state.eccX, 3)} mm`;
+      document.getElementById('jaw-axis-y-readout').textContent = `eY: ${fmtMM(state.eccY, 3)} mm`;
+      document.getElementById('jaw1-pos').textContent = fmtMM(state.jawOffsets[1], 3);
+      document.getElementById('jaw3-pos').textContent = fmtMM(state.jawOffsets[3], 3);
+      document.getElementById('jaw2-pos').textContent = fmtMM(state.jawOffsets[2], 3);
+      document.getElementById('jaw4-pos').textContent = fmtMM(state.jawOffsets[4], 3);
+
+      // Sliders da aba Peça (ocultar valores reais no modo Desafio)
+      const isChallenge = state.mode === 'challenge';
+      document.getElementById('val-offset-x').textContent = isChallenge ? 'OCULTO (DESAFIO)' : `${fmtMM(state.eccX, 3)} mm`;
+      document.getElementById('val-offset-y').textContent = isChallenge ? 'OCULTO (DESAFIO)' : `${fmtMM(state.eccY, 3)} mm`;
+      document.getElementById('val-ecc-mag').textContent = isChallenge ? 'OCULTO (DESAFIO)' : `${eccMag.toFixed(3)} mm`;
+
+      if (!isChallenge) {
+        document.getElementById('input-offset-x').value = state.eccX;
+        document.getElementById('input-offset-y').value = state.eccY;
+        document.getElementById('input-ecc-mag').value = eccMag;
+      }
+    }
+
+    // ============================================================================
+    // 7. CONTROLES DE OPERAÇÃO DO TORNO & CASTANHAS
+    // ============================================================================
+    function setSpindleAngle(deg) {
+      state.spindleAngleDeg = normalizeAngle(deg);
+      if (spindleGroup) {
+        spindleGroup.rotation.z = (state.spindleAngleDeg * Math.PI) / 180;
+      }
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function stepSpindle(deltaDeg) {
+      setSpindleAngle(state.spindleAngleDeg + deltaDeg);
+    }
+
+    function toggleAutoSpin() {
+      state.autoSpin = !state.autoSpin;
+      const dot = document.getElementById('auto-spin-dot');
+      const label = document.getElementById('auto-spin-label');
+      if (state.autoSpin) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+        label.textContent = 'Parar Rotação';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        label.textContent = 'Giro Manual Contínuo';
+      }
+    }
+
+    function setJawStep(step) {
+      state.jawStep = step;
+      document.querySelectorAll('.jaw-step-btn').forEach(btn => {
+        btn.classList.remove('border-amber-500', 'text-amber-400');
+      });
+      const activeBtn = document.getElementById(`jaw-step-${step}`);
+      if (activeBtn) {
+        activeBtn.classList.add('border-amber-500', 'text-amber-400');
+      }
+    }
+
+    /**
+     * Ajusta uma castanha independente da placa de 4 castanhas:
+     * @param {number} jawId - 1 (+X), 2 (+Y), 3 (-X), 4 (-Y)
+     * @param {number} direction - +1 (Apertar / empurrar peça para dentro), -1 (Afrouxar)
+     */
+    function adjustJaw(jawId, direction) {
+      if (state.chuckType !== 4) {
+        showToast('Troque para a Placa de 4 Castanhas Independentes para ajuste individual.');
+        return;
+      }
+
+      const delta = direction * state.jawStep;
+
+      // Física mecânica:
+      // Apertar Castanha 1 (+X) desloca a peça no sentido -X (empurra para o centro/oposto)
+      // Afrouxar Castanha 1 (+X) permite o deslocamento para +X
+      if (jawId === 1) {
+        state.eccX -= delta;
+        state.jawOffsets[1] -= delta;
+        state.jawOffsets[3] += delta;
+      } else if (jawId === 3) {
+        state.eccX += delta;
+        state.jawOffsets[3] -= delta;
+        state.jawOffsets[1] += delta;
+      } else if (jawId === 2) {
+        state.eccY -= delta;
+        state.jawOffsets[2] -= delta;
+        state.jawOffsets[4] += delta;
+      } else if (jawId === 4) {
+        state.eccY += delta;
+        state.jawOffsets[4] -= delta;
+        state.jawOffsets[2] += delta;
+      }
+
+      // Limita deslocamento máximo físico
+      state.eccX = Math.max(-0.8, Math.min(0.8, state.eccX));
+      state.eccY = Math.max(-0.8, Math.min(0.8, state.eccY));
+
+      // Reseta marcadores de pico após movimentação da peça para nova varredura precisa
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function zeroDialIndicator() {
+      const surfX = computeSurfaceXAtAngle(state.spindleAngleDeg);
+      state.zeroRefX = surfX;
+      state.maxReading = 0;
+      state.minReading = 0;
+      updateMetrologyReadings(true);
+      showToast('Mostrador do relógio comparador zerado na posição atual.');
+    }
+
+    function resetMinMaxMarkers() {
+      state.maxReading = state.currentReading;
+      state.minReading = state.currentReading;
+      updateHUDReadouts();
+      drawAnalogDial();
+      showToast('Marcadores de Máximo e Mínimo reiniciados.');
+    }
+
+    function changeDialResolution(val) {
+      state.dialResolution = parseFloat(val);
+      const badge = document.getElementById('dial-res-badge');
+      badge.textContent = state.dialResolution === 0.001
+        ? 'RESOLUÇÃO: 0,001 mm'
+        : 'RESOLUÇÃO: 0,01 mm';
+      drawAnalogDial();
+      showToast(`Escala alterada para ${val.replace('.', ',')} mm por divisão.`);
+    }
+
+    // ============================================================================
+    // 8. PERSONALIZAÇÃO DA PEÇA, PLACA E BASE MAGNÉTICA
+    // ============================================================================
+    function setChuckType(type) {
+      state.chuckType = type;
+      const btn4 = document.getElementById('chuck-btn-4');
+      const btn3 = document.getElementById('chuck-btn-3');
+      const badge = document.getElementById('hud-chuck-badge');
+      const notice3 = document.getElementById('three-jaw-notice');
+      const controls4 = document.getElementById('four-jaws-controls');
+
+      if (type === 4) {
+        btn4.className = 'py-2 px-2.5 rounded-lg text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300 transition';
+        btn3.className = 'py-2 px-2.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition';
+        badge.textContent = '4 CASTANHAS INDEP.';
+        notice3.classList.add('hidden');
+        controls4.classList.remove('opacity-40', 'pointer-events-none');
+        if (chuck4Group) chuck4Group.visible = true;
+        if (chuck3Group) chuck3Group.visible = false;
+      } else {
+        btn3.className = 'py-2 px-2.5 rounded-lg text-xs font-bold border border-amber-500 bg-amber-500/20 text-amber-300 transition';
+        btn4.className = 'py-2 px-2.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition';
+        badge.textContent = '3 CASTANHAS UNIV.';
+        notice3.classList.remove('hidden');
+        controls4.classList.add('opacity-40', 'pointer-events-none');
+        if (chuck4Group) chuck4Group.visible = false;
+        if (chuck3Group) chuck3Group.visible = true;
+
+        // Placa de 3 castanhas usada possui batimento típico inerente (~0.065 mm)
+        state.eccX = 0.048;
+        state.eccY = -0.042;
+      }
+
+      state.zeroRefX = null;
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function updateWorkpieceGeometry() {
+      const outerD = parseFloat(document.getElementById('input-outer-dia').value);
+      let refD = parseFloat(document.getElementById('input-ref-dia').value);
+      const len = parseFloat(document.getElementById('input-length').value);
+
+      if (refD >= outerD - 4) {
+        refD = outerD - 4;
+        document.getElementById('input-ref-dia').value = refD;
+      }
+
+      state.outerDiameter = outerD;
+      state.refDiameter = refD;
+      state.workpieceLength = len;
+
+      document.getElementById('val-outer-dia').textContent = `${outerD.toFixed(1)} mm`;
+      document.getElementById('val-ref-dia').textContent = `${refD.toFixed(1)} mm`;
+      document.getElementById('val-length').textContent = `${len.toFixed(1)} mm`;
+
+      state.zeroRefX = null;
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function setManualEccentricity() {
+      if (state.mode === 'challenge') {
+        showToast('No Modo Desafio, a excentricidade inicial é oculta. Use as castanhas!');
+        return;
+      }
+      state.eccX = parseFloat(document.getElementById('input-offset-x').value);
+      state.eccY = parseFloat(document.getElementById('input-offset-y').value);
+      state.initialEccX = state.eccX;
+      state.initialEccY = state.eccY;
+      state.jawOffsets = { 1: -state.eccX, 3: state.eccX, 2: -state.eccY, 4: state.eccY };
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function setRadialMagnitude(mag) {
+      if (state.mode === 'challenge') return;
+      const curAng = Math.atan2(state.eccY, state.eccX) || (Math.PI / 6);
+      state.eccX = mag * Math.cos(curAng);
+      state.eccY = mag * Math.sin(curAng);
+      state.initialEccX = state.eccX;
+      state.initialEccY = state.eccY;
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function randomizeEccentricity() {
+      if (state.mode === 'challenge') {
+        generateNewChallenge();
+        return;
+      }
+      const mag = 0.08 + Math.random() * 0.28;
+      const ang = Math.random() * Math.PI * 2;
+      state.eccX = parseFloat((mag * Math.cos(ang)).toFixed(3));
+      state.eccY = parseFloat((mag * Math.sin(ang)).toFixed(3));
+      state.initialEccX = state.eccX;
+      state.initialEccY = state.eccY;
+      state.jawOffsets = { 1: -state.eccX, 3: state.eccX, 2: -state.eccY, 4: state.eccY };
+      state.zeroRefX = null;
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+      showToast('Nova excentricidade aplicada à peça.');
+    }
+
+    function toggleMagneticBase() {
+      state.magneticBaseLocked = !state.magneticBaseLocked;
+      const btn = document.getElementById('btn-toggle-magnet');
+      const hudStatus = document.getElementById('hud-mag-status');
+
+      if (state.magneticBaseLocked) {
+        btn.textContent = 'ON (TRAVADA)';
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow';
+        hudStatus.textContent = 'TRAVADA (ON)';
+        hudStatus.className = 'text-emerald-400 text-[11px] font-bold';
+        if (magSwitchMesh) magSwitchMesh.rotation.x = 0;
+        state.zeroRefX = computeSurfaceXAtAngle(state.spindleAngleDeg);
+      } else {
+        btn.textContent = 'OFF (SOLTA)';
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white shadow';
+        hudStatus.textContent = 'DESTRAVADA (OFF)';
+        hudStatus.className = 'text-rose-400 text-[11px] font-bold';
+        if (magSwitchMesh) magSwitchMesh.rotation.x = Math.PI / 2;
+      }
+      updateMetrologyReadings(false);
+    }
+
+    function updateIndicatorZPosition(pct) {
+      state.indicatorZRatio = pct / 100;
+      document.getElementById('val-z-pos').textContent = `${pct}% da ponta`;
+      sync3DWorkpieceAndJaws();
+    }
+
+    function updatePreload(val) {
+      state.preload = val;
+      document.getElementById('val-preload').textContent = `${val.toFixed(2)} mm`;
+      zeroDialIndicator();
+    }
+
+    function setTolerance(tol) {
+      state.tolerance = tol;
+      document.querySelectorAll('.tol-btn').forEach(b => {
+        b.classList.remove('border-amber-500', 'text-amber-400');
+      });
+      const active = document.getElementById(`tol-btn-${tol}`);
+      if (active) active.classList.add('border-amber-500', 'text-amber-400');
+      document.getElementById('challenge-tol-label').textContent = tol.toFixed(3);
+      showToast(`Tolerância de aprovação configurada para ${tol.toFixed(3)} mm.`);
+    }
+
+    function toggle3DHelpers() {
+      state.showHelpers = document.getElementById('toggle-axes-helper').checked;
+      if (worldAxesHelper) worldAxesHelper.visible = state.showHelpers;
+      if (centerMarkerGroup) centerMarkerGroup.visible = state.showHelpers;
+    }
+
+    // ============================================================================
+    // 9. MODOS DE TREINAMENTO (APRENDIZADO, PRÁTICA, DESAFIO)
+    // ============================================================================
+    function setTrainingMode(mode) {
+      state.mode = mode;
+
+      // Atualiza visual das pílulas de modo
+      document.querySelectorAll('.mode-pill').forEach(p => {
+        p.classList.remove('bg-slate-800', 'text-white', 'border', 'border-slate-600');
+        p.classList.add('text-slate-400');
+      });
+      const activePill = document.getElementById(`mode-btn-${mode}`);
+      if (activePill) {
+        activePill.classList.add('bg-slate-800', 'text-white', 'border', 'border-slate-600');
+        activePill.classList.remove('text-slate-400');
+      }
+
+      const learnBanner = document.getElementById('learn-mode-banner');
+      const challengeBanner = document.getElementById('challenge-mode-banner');
+      const eccCustomBox = document.getElementById('eccentricity-custom-box');
+
+      learnBanner.classList.add('hidden');
+      challengeBanner.classList.add('hidden');
+      eccCustomBox.classList.remove('opacity-40', 'pointer-events-none');
+      stopChallengeTimer();
+
+      if (mode === 'learn') {
+        setChuckType(4);
+        state.learnStep = 0;
+        state.eccX = 0.220;
+        state.eccY = -0.160;
+        state.initialEccX = state.eccX;
+        state.initialEccY = state.eccY;
+        state.sweptAngles.clear();
+        state.zeroRefX = null;
+        state.maxReading = -Infinity;
+        state.minReading = Infinity;
+        setSpindleAngle(0);
+        learnBanner.classList.remove('hidden');
+        renderLearnStep();
+        showToast('Modo Aprendizado iniciado: siga as 5 etapas guiadas.');
+      } else if (mode === 'practice') {
+        showToast('Modo Prática Livre: configure a peça e treine livremente.');
+      } else if (mode === 'challenge') {
+        setChuckType(4);
+        challengeBanner.classList.remove('hidden');
+        eccCustomBox.classList.add('opacity-40', 'pointer-events-none');
+        generateNewChallenge();
+      }
+
+      sync3DWorkpieceAndJaws();
+      updateMetrologyReadings(true);
+    }
+
+    function renderLearnStep() {
+      const step = LEARN_STEPS[state.learnStep];
+      if (!step) return;
+      document.getElementById('learn-step-num').textContent = state.learnStep + 1;
+      document.getElementById('learn-step-title').textContent = step.title;
+      document.getElementById('learn-step-desc').textContent = step.desc;
+      document.getElementById('learn-step-status').textContent = `Ação: ${step.action}`;
+    }
+
+    function checkLearnStepProgress() {
+      if (state.mode !== 'learn') return;
+      const step = LEARN_STEPS[state.learnStep];
+      if (step && step.check()) {
+        document.getElementById('learn-step-status').textContent = '✓ Etapa concluída! Avance para o próximo passo.';
+      }
+    }
+
+    function nextLearnStep() {
+      if (state.learnStep < LEARN_STEPS.length - 1) {
+        state.learnStep++;
+        renderLearnStep();
+      } else {
+        openEvaluationModal();
+      }
+    }
+
+    function prevLearnStep() {
+      if (state.learnStep > 0) {
+        state.learnStep--;
+        renderLearnStep();
+      }
+    }
+
+    function generateNewChallenge() {
+      const mag = 0.14 + Math.random() * 0.26;
+      const ang = Math.random() * Math.PI * 2;
+      state.eccX = parseFloat((mag * Math.cos(ang)).toFixed(3));
+      state.eccY = parseFloat((mag * Math.sin(ang)).toFixed(3));
+      state.initialEccX = state.eccX;
+      state.initialEccY = state.eccY;
+      state.jawOffsets = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      state.zeroRefX = null;
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+      setSpindleAngle(0);
+      zeroDialIndicator();
+
+      startChallengeTimer();
+      showToast('Novo Desafio gerado! Descubra o desvio usando o relógio comparador.');
+    }
+
+    function startChallengeTimer() {
+      stopChallengeTimer();
+      state.challengeStartTime = Date.now();
+      state.challengeTimerInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - state.challengeStartTime) / 1000);
+        const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const secs = String(elapsed % 60).padStart(2, '0');
+        document.getElementById('challenge-timer').textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function stopChallengeTimer() {
+      if (state.challengeTimerInterval) {
+        clearInterval(state.challengeTimerInterval);
+        state.challengeTimerInterval = null;
+      }
+    }
+
+    // ============================================================================
+    // 10. AVALIAÇÃO METROLÓGICA E RELATÓRIO FINAL
+    // ============================================================================
+    function openEvaluationModal() {
+      const initialEcc = Math.hypot(state.initialEccX, state.initialEccY);
+      const initialTIR = initialEcc * 2;
+      const finalTIR = calculateTheoreticalTIR();
+      const residualEcc = Math.hypot(state.eccX, state.eccY);
+
+      // Desvios máx/mín simétricos em torno da linha média
+      const maxDev = finalTIR / 2;
+      const minDev = -finalTIR / 2;
+      const approved = finalTIR <= state.tolerance + 1e-6;
+
+      const verdictBox = document.getElementById('eval-verdict-box');
+      const verdictTitle = document.getElementById('eval-verdict-title');
+      const verdictDesc = document.getElementById('eval-verdict-desc');
+      const verdictBadge = document.getElementById('eval-verdict-badge');
+
+      if (approved) {
+        verdictBox.className = 'p-4 rounded-xl border border-emerald-500/50 bg-emerald-500/15 text-emerald-200 flex items-center justify-between';
+        verdictTitle.textContent = 'APROVADO — PEÇA CENTRALIZADA';
+        verdictDesc.textContent = `Batimento final (${finalTIR.toFixed(3)} mm) está dentro da tolerância de ${state.tolerance.toFixed(3)} mm.`;
+        verdictBadge.textContent = 'APROVADO';
+        verdictBadge.className = 'text-sm font-mono-tech font-extrabold px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950';
+      } else {
+        verdictBox.className = 'p-4 rounded-xl border border-rose-500/50 bg-rose-500/15 text-rose-200 flex items-center justify-between';
+        verdictTitle.textContent = 'REPROVADO — FORA DE TOLERÂNCIA';
+        verdictDesc.textContent = `Batimento final (${finalTIR.toFixed(3)} mm) excede o limite de ${state.tolerance.toFixed(3)} mm.`;
+        verdictBadge.textContent = 'REPROVADO';
+        verdictBadge.className = 'text-sm font-mono-tech font-extrabold px-3 py-1.5 rounded-lg bg-rose-500 text-white';
+      }
+
+      document.getElementById('eval-tir-initial').textContent = `${initialTIR.toFixed(3)} mm`;
+      document.getElementById('eval-tir-final').textContent = `${finalTIR.toFixed(3)} mm`;
+      document.getElementById('eval-tolerance').textContent = `${state.tolerance.toFixed(3)} mm`;
+      document.getElementById('eval-max-dev').textContent = `+${maxDev.toFixed(3)} mm`;
+      document.getElementById('eval-min-dev').textContent = `${minDev.toFixed(3)} mm`;
+      document.getElementById('eval-residual-ecc').textContent = `${residualEcc.toFixed(3)} mm`;
+
+      // Diagnóstico técnico detalhado dos eixos
+      let diag = `Desvio residual no Eixo X (Castanhas 1/3): ${fmtMM(state.eccX, 3)} mm | Eixo Y (Castanhas 2/4): ${fmtMM(state.eccY, 3)} mm. `;
+      if (!approved) {
+        if (Math.abs(state.eccX) >= Math.abs(state.eccY)) {
+          const suggestJaw = state.eccX > 0 ? 'Castanha 1 (0°)' : 'Castanha 3 (180°)';
+          diag += `Priorize corrigir o Eixo X: aperte ${suggestJaw} em ${Math.abs(state.eccX).toFixed(3)} mm (afrouxando a oposta).`;
+        } else {
+          const suggestJaw = state.eccY > 0 ? 'Castanha 2 (90°)' : 'Castanha 4 (270°)';
+          diag += `Priorize corrigir o Eixo Y: aperte ${suggestJaw} em ${Math.abs(state.eccY).toFixed(3)} mm (afrouxando a oposta).`;
+        }
+      } else {
+        diag += 'Excelente alinhamento coaxial com o eixo-árvore do torno.';
+      }
+      document.getElementById('eval-diagnostic-text').textContent = diag;
+
+      document.getElementById('evaluation-modal').classList.remove('hidden');
+    }
+
+    function closeEvaluationModal() {
+      document.getElementById('evaluation-modal').classList.add('hidden');
+    }
+
+    function startNextAfterEval() {
+      if (state.mode === 'challenge') {
+        generateNewChallenge();
+      } else {
+        randomizeEccentricity();
+      }
+    }
+
+    // ============================================================================
+    // 11. NAVEGAÇÃO DE ABAS, PRESETS DE CÂMERA E REINICIALIZAÇÃO
+    // ============================================================================
+    function switchSidebarTab(tabName) {
+      ['jaws', 'workpiece', 'setup'].forEach(t => {
+        const panel = document.getElementById(`tab-panel-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.classList.add('border-amber-500', 'text-amber-400', 'bg-slate-900/60');
+          btn.classList.remove('border-transparent', 'text-slate-400');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('border-amber-500', 'text-amber-400', 'bg-slate-900/60');
+          btn.classList.add('border-transparent', 'text-slate-400');
+        }
+      });
+    }
+
+    function setCameraPreset(preset) {
+      if (!camera || !controls) return;
+      if (preset === 'overview') {
+        camera.position.set(16, 12, 18);
+        controls.target.set(0, 3.2, 4.5);
+      } else if (preset === 'chuckFront') {
+        camera.position.set(0, 3.2, 21);
+        controls.target.set(0, 3.2, 3.0);
+      } else if (preset === 'indicator') {
+        camera.position.set(7.5, 6.8, 12.5);
+        controls.target.set(3.2, 3.2, 6.5);
+      } else if (preset === 'top') {
+        camera.position.set(0.1, 21, 5.5);
+        controls.target.set(0, 3.2, 5.5);
+      }
+      controls.update();
+    }
+
+    function resetSimulationRun() {
+      state.autoSpin = false;
+      document.getElementById('auto-spin-dot').className = 'w-2 h-2 rounded-full bg-slate-500';
+      document.getElementById('auto-spin-label').textContent = 'Giro Manual Contínuo';
+
+      state.eccX = state.initialEccX;
+      state.eccY = state.initialEccY;
+      state.jawOffsets = { 1: -state.eccX, 3: state.eccX, 2: -state.eccY, 4: state.eccY };
+      state.zeroRefX = null;
+      state.maxReading = -Infinity;
+      state.minReading = Infinity;
+      state.sweptAngles.clear();
+
+      setSpindleAngle(0);
+      zeroDialIndicator();
+      showToast('Simulação reiniciada para a condição inicial da peça.');
+    }
+
+    function resetToInitialConfig() {
+      state.outerDiameter = DEFAULT_STATE.outerDiameter;
+      state.refDiameter = DEFAULT_STATE.refDiameter;
+      state.workpieceLength = DEFAULT_STATE.workpieceLength;
+      state.eccX = DEFAULT_STATE.eccX;
+      state.eccY = DEFAULT_STATE.eccY;
+      state.initialEccX = DEFAULT_STATE.initialEccX;
+      state.initialEccY = DEFAULT_STATE.initialEccY;
+      state.indicatorZRatio = DEFAULT_STATE.indicatorZRatio;
+      state.preload = DEFAULT_STATE.preload;
+      state.magneticBaseLocked = true;
+
+      document.getElementById('input-outer-dia').value = state.outerDiameter;
+      document.getElementById('input-ref-dia').value = state.refDiameter;
+      document.getElementById('input-length').value = state.workpieceLength;
+      document.getElementById('input-z-pos').value = 65;
+      document.getElementById('input-preload').value = state.preload;
+
+      setChuckType(4);
+      setTolerance(0.02);
+      setJawStep(0.01);
+      changeDialResolution('0.01');
+      document.getElementById('dial-resolution-select').value = '0.01';
+      updateWorkpieceGeometry();
+      resetSimulationRun();
+      setCameraPreset('overview');
+      showToast('Configuração inicial de fábrica restaurada.');
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-message');
+      text.textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-3');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add('opacity-0', 'translate-y-3');
+      }, 2800);
+    }
+
+    // ============================================================================
+    // 12. LOOP DE ANIMAÇÃO PRINCIPAL
+    // ============================================================================
+    let lastFrameTime = performance.now();
+
+    function animateLoop(now = performance.now()) {
+      requestAnimationFrame(animateLoop);
+      const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (state.autoSpin) {
+        setSpindleAngle(state.spindleAngleDeg + state.autoSpinSpeed * dt);
+      }
+
+      if (controls) controls.update();
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    // Inicialização após carregamento completo da página
+    window.onload = function () {
+      init3DScene();
+      setTrainingMode('practice');
+      setJawStep(0.01);
+      setTolerance(0.02);
+      zeroDialIndicator();
+      animateLoop();
+    };
+  </script>
+</body>
+</html>
